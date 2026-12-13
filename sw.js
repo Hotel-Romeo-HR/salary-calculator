@@ -29,9 +29,14 @@ self.addEventListener('fetch', (event) => {
 
   /* 페이지 문서는 브라우저 HTTP 캐시(GitHub Pages 10분)를 건너뛰고 항상 네트워크에서 받아
      업데이트가 바로 반영되도록 한다. */
-  const networkRequest = request.mode === 'navigate'
-    ? new Request(request, { cache: 'no-store' })
-    : request;
+  let networkRequest = request;
+  if (request.mode === 'navigate') {
+    try {
+      networkRequest = new Request(request, { cache: 'no-store' });
+    } catch (e) {
+      networkRequest = request;
+    }
+  }
 
   event.respondWith(
     fetch(networkRequest)
