@@ -1,5 +1,5 @@
 /* 급여계산기 service worker — 네트워크 우선, 오프라인 시 캐시 사용 */
-const CACHE_NAME = 'salary-calculator-v1';
+const CACHE_NAME = 'salary-calculator-v2';
 const PRECACHE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -27,8 +27,14 @@ self.addEventListener('fetch', (event) => {
   try { url = new URL(request.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;
 
+  /* 페이지 문서는 브라우저 HTTP 캐시(GitHub Pages 10분)를 건너뛰고 항상 네트워크에서 받아
+     업데이트가 바로 반영되도록 한다. */
+  const networkRequest = request.mode === 'navigate'
+    ? new Request(request, { cache: 'no-store' })
+    : request;
+
   event.respondWith(
-    fetch(request)
+    fetch(networkRequest)
       .then((response) => {
         if (response && response.ok) {
           const copy = response.clone();
