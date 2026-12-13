@@ -1272,7 +1272,7 @@
     let paidOtPay = 0;
     let paidNightPay = 0;
     let paidRates = earned.rates;
-    if (idx > 0 && m.id !== '2027-01') {
+    if (idx > 0 && !m.id.endsWith('-01')) {
       const prev = calcEarned(MONTHS[idx - 1]);
       paidOtHours = prev.otHours;
       paidNightHours = prev.nightHours;
@@ -1320,17 +1320,13 @@
     }
     const taxSum = incTax + locTax;
     const net = gross - taxSum - otherDedSum;
-    let hasWork = false;
-    if (idx > 0 && m.id !== '2027-01') {
+    let hasWork = true;
+    if (idx > 0 && !m.id.endsWith('-01')) {
       const prevM = MONTHS[idx - 1];
       const prevSt = loadMonthState(prevM);
       const prevShifts = getShiftsForMonth(prevM);
       const prevShiftSum = prevShifts.reduce((acc, s) => acc + (prevSt[s.key] || 0), 0);
       hasWork = (prevShiftSum + prevSt.leave + (prevSt.sick || 0) + prevSt.extra) > 0;
-    } else {
-      const shifts = getShiftsForMonth(m);
-      const shiftSum = shifts.reduce((acc, s) => acc + (st[s.key] || 0), 0);
-      hasWork = (shiftSum + st.leave + (st.sick || 0) + st.extra) > 0;
     }
     return {
       st, rates: paidRates, baseHours: earned.baseHours, hasWork,
