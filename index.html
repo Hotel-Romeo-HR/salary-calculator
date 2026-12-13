@@ -1320,9 +1320,18 @@
     }
     const taxSum = incTax + locTax;
     const net = gross - taxSum - otherDedSum;
-    const shifts = getShiftsForMonth(m);
-    const shiftSum = shifts.reduce((acc, s) => acc + (st[s.key] || 0), 0);
-    const hasWork = (shiftSum + st.leave + (st.sick || 0) + st.extra) > 0;
+    let hasWork = true;
+    if (idx > 0 && m.id !== '2027-01') {
+      const prevM = MONTHS[idx - 1];
+      const prevSt = loadMonthState(prevM);
+      const prevShifts = getShiftsForMonth(prevM);
+      const prevShiftSum = prevShifts.reduce((acc, s) => acc + (prevSt[s.key] || 0), 0);
+      hasWork = (prevShiftSum + prevSt.leave + (prevSt.sick || 0) + prevSt.extra) > 0;
+    } else if (idx === 0) {
+      const shifts = getShiftsForMonth(m);
+      const shiftSum = shifts.reduce((acc, s) => acc + (st[s.key] || 0), 0);
+      hasWork = (shiftSum + st.leave + (st.sick || 0) + st.extra) > 0;
+    }
     return {
       st, rates: paidRates, baseHours: earned.baseHours, hasWork,
       rawOtHours: earned.rawOtHours, savedOtHours: earned.savedOtHours,
