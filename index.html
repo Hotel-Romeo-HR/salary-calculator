@@ -1,0 +1,1872 @@
+<!DOCTYPE html>
+<!-- updated 2026-12-13 21:35 -->
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>급여계산기</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="급여계산기">
+<meta name="theme-color" content="#3b82f6">
+<meta name="description" content="교대근무 공무원의 월별 급여·수당·공제를 계산해 저장하는 계산기">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<style>
+  :root {
+    --bg: #f8faff;
+    --surface: #ffffff;
+    --surface-2: #f3f6fc;
+    --ink: #1e293b;
+    --muted: #64748b;
+    --line: rgba(37, 99, 235, 0.1);
+    --accent: #3b82f6;
+    --accent-soft: #eff6ff;
+    --good: #059669;
+    --tax: #e11d48;
+    --hero-bg: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%);
+    --hero-ink: #ffffff;
+    --hero-muted: rgba(255, 255, 255, 0.85);
+    --shadow: 0 4px 14px rgba(59, 130, 246, 0.06);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.45;
+  }
+  .wrap {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 12px 14px calc(36px + env(safe-area-inset-bottom));
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+  .mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Month Header */
+  .month-bar { display: grid; gap: 8px; min-width: 0; }
+  .month-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 8px 12px;
+    box-shadow: var(--shadow);
+  }
+  .month-btn {
+    width: 32px; height: 32px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  .month-btn:disabled { opacity: 0.3; cursor: default; }
+  .month-title { text-align: center; }
+  .month-title .m-main { font-size: 15.5px; font-weight: 800; letter-spacing: -0.01em; }
+  .month-title .m-sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+  .month-pills {
+    display: flex;
+    gap: 5px;
+    overflow-x: auto;
+    padding: 2px 0;
+    min-width: 0;
+    scrollbar-width: none;
+  }
+  .month-pills::-webkit-scrollbar { display: none; }
+  .pill {
+    flex: 0 0 auto;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .pill.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .pill.bonus-pill {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #047857;
+  }
+  .pill.bonus-pill.active {
+    background: var(--good);
+    border-color: var(--good);
+    color: #fff;
+  }
+
+  /* Hero Summary */
+  .hero {
+    background: var(--surface);
+    color: var(--ink);
+    border: 1.5px solid var(--accent);
+    border-radius: 14px;
+    padding: 10px 13px;
+    box-shadow: var(--shadow);
+  }
+  .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .hero-label { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .net-val { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; margin-top: 1px; color: var(--good); }
+  .badge {
+    background: var(--accent-soft);
+    border: 1px solid var(--line);
+    color: var(--accent);
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-top: 7px;
+    padding-top: 7px;
+    border-top: 1px solid var(--line);
+  }
+  .hero-stat { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .hero-stat .k { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .hero-stat .v { font-size: 13.5px; font-weight: 800; letter-spacing: -0.01em; }
+  .hero-gross { color: var(--accent); }
+  .hero-ded { color: var(--tax); }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 11px 12px;
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 7px;
+    gap: 8px;
+  }
+  .card-title { font-size: 14px; font-weight: 800; margin: 0; letter-spacing: -0.01em; }
+  .card-sub { font-size: 11px; color: var(--muted); }
+  .card-toggle {
+    width: 100%; background: transparent; border: 0; padding: 0; color: inherit; font: inherit;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    cursor: pointer; text-align: left;
+  }
+  .card-toggle .card-title { font-size: 14px; font-weight: 800; letter-spacing: -0.01em; display: flex; align-items: center; gap: 5px; }
+  .card-toggle .chev { font-size: 10px; color: var(--muted); transition: transform 0.15s ease; display: inline-block; }
+  .card-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
+  .card-body { display: none; margin-top: 8px; }
+  .card-body.open { display: block; }
+  .section-group { display: grid; gap: 8px; }
+  .section-group .card { margin-bottom: 0; }
+  .section-divider {
+    display: flex; align-items: center; gap: 8px;
+    margin: 14px 2px 6px;
+    font-size: 11px; font-weight: 700; color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+  .section-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  /* Shift Steppers */
+  .steppers { display: grid; gap: 5px; }
+  @media (min-width: 500px) {
+    .steppers { grid-template-columns: 1fr 1fr; }
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: var(--surface-2);
+    padding: 5px 8px;
+    border-radius: 9px;
+  }
+  .row-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .shift-tag {
+    width: 24px; height: 24px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    font-size: 10.5px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .tag-d { background: rgba(236, 72, 153, 0.14); color: #db2777; }
+  .tag-m { background: rgba(13, 148, 136, 0.14); color: #0d9488; }
+  .tag-a { background: rgba(217, 119, 6, 0.14); color: #d97706; }
+  .tag-n { background: rgba(2, 132, 199, 0.14); color: #0284c7; }
+  .tag-l { background: rgba(249, 115, 22, 0.14); color: #ea580c; }
+  .tag-g { background: rgba(100, 116, 139, 0.14); color: var(--muted); }
+  .tag-s { background: rgba(99, 102, 241, 0.14); color: #4f46e5; }
+  @media (prefers-color-scheme: dark) {
+    .tag-d { color: #f472b6; }
+    .tag-m { color: #2dd4bf; }
+    .tag-a { color: #fbbf24; }
+    .tag-n { color: #38bdf8; }
+    .tag-l { color: #fb923c; }
+    .tag-s { color: #818cf8; }
+  }
+  .row-info { min-width: 0; }
+  .row-name { font-size: 12.5px; font-weight: 700; line-height: 1.2; }
+  .row-desc { font-size: 10.5px; color: var(--muted); margin-top: 1px; line-height: 1.2; }
+  .ctrl { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .btn-step {
+    width: 26px; height: 26px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    touch-action: manipulation;
+  }
+  .btn-step:active { transform: scale(0.93); }
+  .val-box { min-width: 20px; text-align: center; font-size: 13.5px; font-weight: 700; }
+
+  /* Segmented Control */
+  .seg {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    background: var(--surface-2);
+    padding: 4px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 7px 0;
+    border-radius: 9px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .seg button.active {
+    background: var(--surface);
+    color: var(--accent);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  }
+
+  /* Receipt Breakdown & Expandable Sub-items */
+  .breakdown { display: grid; gap: 4px; }
+  .line-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    padding: 5px 0;
+  }
+  .line-item .l { color: var(--muted); font-weight: 400; }
+  .line-item .r { font-weight: 600; }
+  .line-toggle {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    padding: 5px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    text-align: left;
+  }
+  .line-toggle .l {
+    color: var(--ink);
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .line-toggle .r { font-weight: 600; }
+  .chev {
+    display: inline-block;
+    font-size: 11px;
+    color: var(--accent);
+    transition: transform 0.15s ease;
+  }
+  .line-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
+  .sub-panel {
+    display: none;
+    background: var(--surface-2);
+    border-radius: 12px;
+    padding: 8px 10px;
+    margin: 2px 0 6px;
+    gap: 6px;
+  }
+  .sub-panel.open { display: grid; }
+  .sub-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+  }
+  .sub-row label { color: var(--muted); font-weight: 500; }
+  .sub-input {
+    width: 108px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 700;
+    text-align: right;
+  }
+  .line-item.divider {
+    border-top: 1px dashed var(--line);
+    margin-top: 4px;
+    padding-top: 10px;
+  }
+  .line-item.total {
+    border-top: 1px solid var(--line);
+    margin-top: 4px;
+    padding-top: 10px;
+    font-size: 14px;
+  }
+  .line-item.total .l { color: var(--ink); font-weight: 700; }
+  .line-item.total .r { font-weight: 700; }
+  .tax-accent { color: var(--tax); }
+  .good-accent { color: var(--good); font-weight: 800; }
+
+  /* Monthly Compare Vertical Bar Chart (12 months fit 1 screen) */
+  .compare-list {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: end;
+    gap: 3px;
+    padding: 6px 0 2px;
+  }
+  .vbar-col {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+    border: 0;
+    padding: 4px 1px;
+    border-radius: 7px;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  .vbar-col.active { background: var(--accent-soft); }
+  .vbar-val { font-size: 9px; font-weight: 800; color: var(--muted); white-space: nowrap; letter-spacing: -0.04em; }
+  .vbar-col.active .vbar-val { color: var(--accent); }
+  .vbar-track {
+    width: 10px;
+    height: 92px;
+    background: var(--surface-2);
+    border-radius: 5px;
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+  }
+  .vbar-fill {
+    width: 100%;
+    border-radius: 5px;
+    background: #93c5fd;
+    transition: height 0.2s ease;
+  }
+  .vbar-col.active .vbar-fill { background: var(--accent); }
+  .vbar-lbl { font-size: 10px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+  .vbar-col.active .vbar-lbl { color: var(--accent); font-weight: 800; }
+
+  .actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .btn-reset {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    padding: 9px 13px;
+    border-radius: 11px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .ask-link {
+    display: inline-block;
+    text-decoration: none;
+    background: var(--accent);
+    color: #fff;
+    padding: 9px 15px;
+    border-radius: 11px;
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .foot-note { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin: 0; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+    display: none; align-items: center; justify-content: center;
+    padding: 16px; z-index: 999; backdrop-filter: blur(2px);
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 390px; background: var(--surface);
+    border-radius: 20px; padding: 18px 16px; box-shadow: 0 20px 45px rgba(15,23,42,0.22);
+    display: grid; gap: 12px; max-height: 90vh; overflow-y: auto;
+  }
+  .modal-title { font-size: 16px; font-weight: 800; margin: 0; color: var(--ink); }
+  .modal-desc { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
+  .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .modal-field { display: grid; gap: 4px; }
+  .modal-field label { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+  .modal-field select, .modal-field input {
+    width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--surface-2); color: var(--ink); font-size: 13px; font-weight: 700;
+    font-family: inherit;
+  }
+  .modal-preview {
+    background: var(--accent-soft); border-radius: 12px; padding: 10px 12px;
+    display: grid; gap: 4px; font-size: 12px;
+  }
+  .pv-row { display: flex; justify-content: space-between; gap: 8px; }
+  .pv-k { color: var(--muted); }
+  .pv-v { font-weight: 800; color: var(--ink); }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .btn-primary {
+    border: 0; background: var(--accent); color: #fff; border-radius: 11px;
+    padding: 9px 16px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit;
+  }
+  .btn-ghost {
+    border: 1px solid var(--line); background: transparent; color: var(--muted);
+    border-radius: 11px; padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="month-bar">
+    <div class="month-nav">
+      <button class="month-btn" id="prevMonth">‹</button>
+      <div class="month-title">
+        <div class="m-main" id="monthHeading">2026년 12월</div>
+        <div class="m-sub" id="monthMeta">7급 2호봉 · 평일 22일 (176시간)</div>
+      </div>
+      <button class="month-btn" id="nextMonth">›</button>
+    </div>
+    <div class="month-pills" id="monthPills"></div>
+  </div>
+
+  <section class="hero">
+    <div class="hero-top">
+      <div>
+        <div class="hero-label" id="heroLabel">예상 세후 실수령액</div>
+        <div class="net-val mono" id="netPay">0원</div>
+      </div>
+    </div>
+    <div class="hero-grid">
+      <div class="hero-stat">
+        <span class="k">급여 총계</span>
+        <span class="v mono hero-gross" id="grossPay">0원</span>
+      </div>
+      <div class="hero-stat">
+        <span class="k">공제 총계</span>
+        <span class="v mono hero-ded" id="dedTotalHero">0원</span>
+      </div>
+    </div>
+  </section>
+
+  <div id="regularView">
+  <div class="section-divider" style="margin-top:4px;">근무 · 연가</div>
+  <div class="section-group">
+  <section class="card">
+    <button type="button" class="card-toggle" data-card-body="body_shifts" aria-expanded="true">
+      <h2 class="card-title"><span class="chev">▶</span> 스케쥴</h2>
+      <span class="card-sub" id="shiftRuleBadge">2026년 근무표</span>
+    </button>
+    <div class="card-body open" id="body_shifts">
+    <div class="steppers">
+      <div id="shiftSteppers" style="display:contents"></div>
+      <div class="row">
+        <div class="row-left">
+          <div class="shift-tag tag-l">휴</div>
+          <div class="row-info">
+            <div class="row-name">연가</div>
+            <div class="row-desc">1일 · 8h</div>
+          </div>
+        </div>
+        <div class="ctrl">
+          <button class="btn-step" data-key="leave" data-delta="-1">−</button>
+          <span class="val-box mono" id="val_leave">0</span>
+          <button class="btn-step" data-key="leave" data-delta="1">+</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-left">
+          <div class="shift-tag tag-g">병</div>
+          <div class="row-info">
+            <div class="row-name">병가</div>
+            <div class="row-desc">1일 · 8h</div>
+          </div>
+        </div>
+        <div class="ctrl">
+          <button class="btn-step" data-key="sick" data-delta="-1">−</button>
+          <span class="val-box mono" id="val_sick">0</span>
+          <button class="btn-step" data-key="sick" data-delta="1">+</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-left">
+          <div class="shift-tag tag-g">+h</div>
+          <div class="row-info">
+            <div class="row-name">기타 추가근무</div>
+          </div>
+        </div>
+        <div class="ctrl">
+          <input class="sub-input mono" id="val_extra" data-hour-key="extra" type="text" inputmode="decimal" style="width:70px;" aria-label="기타 추가근무 시간">
+          <span style="font-size:12px;color:var(--muted);font-weight:600;">h</span>
+        </div>
+      </div>
+    </div>
+    <div id="earnedPreviewBar" style="margin-top:10px; padding:9px 11px; border-radius:10px; background:var(--accent-soft); font-size:12px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <span id="earnedPreviewLbl" style="color:var(--muted); font-weight:600;">이번 달 근무 수당</span>
+      <span id="earnedPreviewVal" class="mono" style="color:var(--accent); font-weight:800;">0원</span>
+    </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <button type="button" class="card-toggle" data-card-body="body_leave" aria-expanded="true">
+      <h2 class="card-title"><span class="chev">▶</span> 연가저축</h2>
+    </button>
+    <div class="card-body open" id="body_leave">
+    <div class="steppers">
+      <div class="row">
+        <div class="row-left">
+          <div class="shift-tag tag-s">저축</div>
+          <div class="row-info">
+            <div class="row-name">연가저축 (시간)</div>
+            <div class="row-desc" id="savedOtDesc">수당 대신 연가로 저축 · 누적 0h</div>
+          </div>
+        </div>
+        <div class="ctrl">
+          <input class="sub-input mono" id="val_saved_ot" data-hour-key="saved_ot" type="text" inputmode="decimal" style="width:70px;" aria-label="연가저축 시간">
+          <span style="font-size:12px;color:var(--muted);font-weight:600;">h</span>
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-left">
+          <div class="shift-tag tag-s">사용</div>
+          <div class="row-info">
+            <div class="row-name">연가저축 사용 (시간)</div>
+            <div class="row-desc">누적 저축에서만 차감 · 수당 영향 없음</div>
+          </div>
+        </div>
+        <div class="ctrl">
+          <input class="sub-input mono" id="val_used_ot" data-hour-key="used_ot" type="text" inputmode="decimal" style="width:70px;" aria-label="연가저축 사용 시간">
+          <span style="font-size:12px;color:var(--muted);font-weight:600;">h</span>
+        </div>
+      </div>
+    </div>
+    </div>
+  </section>
+  </div>
+
+  <div class="section-divider">급여 · 공제 · 실수령</div>
+  <div class="section-group">
+  <section class="card">
+    <div class="breakdown">
+      <div class="line-item total" style="border-top:0; border-bottom:1px solid var(--line); margin-top:0; margin-bottom:5px; padding-top:0; padding-bottom:8px;"><span class="l" style="font-size:14px; font-weight:800;">급여 총계 <span style="font-size:11px; font-weight:500; color:var(--muted);">(과세 <span class="mono" id="bd_taxable">0</span>)</span></span><span class="r mono" style="font-size:15px; font-weight:800; color:var(--accent);" id="bd_gross">0원</span></div>
+      <button class="line-toggle" data-panel="panel_base" aria-expanded="false">
+        <span class="l"><span class="chev">▶</span> 기본급</span>
+        <span class="r mono" id="bd_base">0원</span>
+      </button>
+      <div class="sub-panel" id="panel_base">
+        <div class="sub-row"><label>기본급</label><input class="sub-input mono" data-item="base_pay" type="text" inputmode="numeric"></div>
+      </div>
+
+      <button class="line-toggle" data-panel="panel_fixed" aria-expanded="false">
+        <span class="l"><span class="chev">▶</span> 고정수당 (직급·급식·위험·관제사)</span>
+        <span class="r mono" id="bd_fixed">0원</span>
+      </button>
+      <div class="sub-panel" id="panel_fixed">
+        <div class="sub-row"><label>정근수당가산금</label><input class="sub-input mono" data-item="longevity_pay" type="text" inputmode="numeric"></div>
+        <div class="sub-row"><label>직급보조비</label><input class="sub-input mono" data-item="rank_pay" type="text" inputmode="numeric"></div>
+        <div class="sub-row"><label>정액급식비 (비과세)</label><input class="sub-input mono" data-item="meal_pay" type="text" inputmode="numeric"></div>
+        <div class="sub-row"><label>위험근무수당(병)</label><input class="sub-input mono" data-item="hazard_pay" type="text" inputmode="numeric"></div>
+        <div class="sub-row"><label>항공교통관제사</label><input class="sub-input mono" data-item="atc_pay" type="text" inputmode="numeric"></div>
+        <div class="sub-row"><label>항공교통관제사(가산금)</label><input class="sub-input mono" data-item="atc_extra_pay" type="text" inputmode="numeric"></div>
+      </div>
+
+      <button class="line-toggle" data-panel="panel_extra" aria-expanded="false">
+        <span class="l"><span class="chev">▶</span> 추가수당 (전월 시간외·야간)</span>
+        <span class="r mono" id="bd_extra">0원</span>
+      </button>
+      <div class="sub-panel" id="panel_extra">
+        <div class="sub-row"><label id="bd_ot_label">시간외수당(전월)</label><span class="mono" style="font-weight:700" id="bd_ot">0원</span></div>
+        <div class="sub-row"><label id="bd_night_label">야간수당(전월)</label><span class="mono" style="font-weight:700" id="bd_night">0원</span></div>
+      </div>
+
+      <button class="line-toggle" data-panel="panel_etc" aria-expanded="false">
+        <span class="l"><span class="chev">▶</span> 기타수당</span>
+        <span class="r mono" id="bd_etc">0원</span>
+      </button>
+      <div class="sub-panel" id="panel_etc">
+        <div class="sub-row"><label>격무수당</label><input class="sub-input mono" data-item="bonus_hardship" type="text" inputmode="numeric"></div>
+        <div class="sub-row"><label>누락·소급 수당</label><input class="sub-input mono" data-item="bonus_retro" type="text" inputmode="text"></div>
+        <div id="retroNote" style="font-size:11.5px; color:var(--muted); line-height:1.45; padding:4px 2px 2px;"></div>
+      </div>
+
+      <button class="line-toggle" id="btn_yearend_pay" data-panel="panel_yearend_pay" aria-expanded="false" style="display:none;">
+        <span class="l"><span class="chev">▶</span> 연말정산 (소득세 환급)</span>
+        <span class="r mono" id="bd_yearend_pay">0원</span>
+      </button>
+      <div class="sub-panel" id="panel_yearend_pay">
+        <div class="sub-row"><label>연말정산 환급액</label><input class="sub-input mono" data-item="yearend_pay_refund" type="text" inputmode="numeric"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="breakdown">
+      <div class="line-item total" style="border-top:0; border-bottom:1px solid var(--line); margin-top:0; margin-bottom:5px; padding-top:0; padding-bottom:8px;"><span class="l" style="font-size:14px; font-weight:800;">공제 총계</span><span class="r mono tax-accent" style="font-size:15px; font-weight:800;" id="bd_dedtotal">0원</span></div>
+      <button class="line-toggle" data-panel="panel_tax" aria-expanded="false">
+        <span class="l"><span class="chev">▶</span> 세금 (소득세·지방소득세)</span>
+        <span class="r mono" id="bd_taxsum">0원</span>
+      </button>
+      <div class="sub-panel" id="panel_tax">
+        <div class="sub-row"><label>예상 소득세 (직접 수정 가능)</label><input class="sub-input mono" id="inp_inc_tax_override" type="text" inputmode="numeric" placeholder="자동 계산"></div>
+        <div class="sub-row"><label>예상 지방소득세 (10%)</label><span class="mono" style="font-weight:600" id="bd_loctax">0원</span></div>
+      </div>
+
+      <button class="line-toggle" data-panel="panel_ded" aria-expanded="false">
+        <span class="l"><span class="chev">▶</span> 공제 (기여금·건보·장기요양·노조비)</span>
+        <span class="r mono" id="bd_otherded">0원</span>
+      </button>
+      <div class="sub-panel" id="panel_ded">
+        <div class="sub-row"><label>일반기여금 (연금 9%)</label><input class="sub-input mono" data-item="ded_pension" type="text" inputmode="numeric"></div>
+        <div class="sub-row"><label>건강보험료</label><input class="sub-input mono" data-item="ded_health" type="text" inputmode="numeric"></div>
+        <div class="sub-row"><label>장기요양보험료</label><input class="sub-input mono" data-item="ded_ltc" type="text" inputmode="numeric"></div>
+        <div class="sub-row"><label>노동조합비</label><input class="sub-input mono" data-item="ded_union" type="text" inputmode="numeric"></div>
+        <div class="sub-row"><label>기타 공제</label><input class="sub-input mono" data-item="ded_etc" type="text" inputmode="numeric"></div>
+      </div>
+
+      <button class="line-toggle" id="btn_yearend_ded" data-panel="panel_yearend" aria-expanded="false" style="display:none;">
+        <span class="l"><span class="chev">▶</span> 연말정산 (건보·장기요양·소득세)</span>
+        <span class="r mono" id="bd_yearend">0원</span>
+      </button>
+      <div class="sub-panel" id="panel_yearend">
+        <div class="sub-row"><label>건강보험 연말정산</label><input class="sub-input mono" data-item="ded_yearend_health" type="text" inputmode="numeric"></div>
+        <div class="sub-row"><label>장기요양보험 연말정산</label><input class="sub-input mono" data-item="ded_yearend_ltc" type="text" inputmode="numeric"></div>
+        <div class="sub-row"><label>소득세 연말정산 (추가징수)</label><input class="sub-input mono" data-item="ded_yearend_tax" type="text" inputmode="numeric"></div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; padding-top:7px; border-top:1px dashed var(--line);">
+        <span style="font-size:11.5px; color:var(--muted); font-weight:600;">원천징수 비율</span>
+        <div class="seg" style="margin-bottom:0; padding:2px; gap:2px;">
+          <button data-rate="0.8" style="padding:3px 8px; font-size:11px;">80%</button>
+          <button data-rate="1.0" class="active" style="padding:3px 8px; font-size:11px;">100%</button>
+          <button data-rate="1.2" style="padding:3px 8px; font-size:11px;">120%</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="line-item total" style="border-top:0; margin-top:0; padding-top:0;">
+      <span class="l">예상 세후 실수령액</span>
+      <span class="r mono good-accent" style="font-size:16px;" id="bd_net">0원</span>
+    </div>
+  </section>
+  </div>
+  </div>
+
+  <div id="bonusView" style="display:none;">
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title" id="bonusCardTitle">별도 지급 내역</h2>
+        <span class="card-sub" id="bonusCardSub">월 급여 미포함 · 별도 입금</span>
+      </div>
+      <div class="breakdown">
+        <div id="perfGradeWrap" class="sub-row" style="display:none; margin-bottom:6px;">
+          <label for="sel_perf_grade">성과급 등급</label>
+          <select id="sel_perf_grade" style="width:110px; padding:5px 8px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font-size:13px; font-weight:700; text-align:center;">
+            <option value="">미선택</option>
+            <option value="S">S등급</option>
+            <option value="A">A등급</option>
+            <option value="B">B등급</option>
+            <option value="C">C등급</option>
+          </select>
+        </div>
+        <div id="bonusFixedRow" class="sub-row"><label>지급액 (별도 입금 · 공제 없음)</label><input class="sub-input mono" id="inp_bonus_gross" data-bonus-field="gross" type="text" inputmode="numeric"></div>
+        <div id="bonusOtRows" style="display:none;">
+          <div class="line-item"><span class="l" id="bon_ot_lbl">시간외수당</span><span class="r mono" id="bon_ot_val">0원</span></div>
+          <div class="line-item"><span class="l" id="bon_night_lbl">야간수당</span><span class="r mono" id="bon_night_val">0원</span></div>
+          <div class="sub-row"><label>예상 소득세 (수당 단독 기준 · 수정 가능)</label><input class="sub-input mono tax-accent" id="inp_bonus_inctax" type="text" inputmode="numeric"></div>
+          <div class="line-item"><span class="l">예상 지방소득세 (10%)</span><span class="r mono tax-accent" id="bon_loctax">0원</span></div>
+        </div>
+        <div class="line-item total"><span class="l">실수령액</span><span class="r mono good-accent" id="bd_bonus_net">0원</span></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2 class="card-title">월별 한눈에 비교</h2>
+      <span class="card-sub" id="totalSavedBadge">누적 연가저축 0시간</span>
+    </div>
+    <div class="compare-list" id="compareList"></div>
+  </section>
+
+  <div class="actions">
+    <button class="btn-reset" id="btnReset">이 달 기본값 초기화</button>
+    <button type="button" class="btn-reset" id="openSetupBtn" style="color:var(--accent); border-color:rgba(59,130,246,0.25);">⚙️ 급수·호봉·입사일 설정</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="setupModal" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+  <div class="modal-card">
+    <div>
+      <h3 class="modal-title" id="setupTitle">급수 · 호봉 · 입사일 설정</h3>
+      <p class="modal-desc">현재 급수와 호봉을 고르면 봉급표·초과근무 단가·정근수당이 자동 계산돼요.</p>
+    </div>
+    <div class="modal-grid">
+      <div class="modal-field">
+        <label for="setGrade">현재 급수</label>
+        <select id="setGrade">
+          <option value="8">8급</option>
+          <option value="7" selected>7급</option>
+          <option value="6">6급</option>
+          <option value="5">5급</option>
+        </select>
+      </div>
+      <div class="modal-field">
+        <label for="setHobong">현재 호봉</label>
+        <select id="setHobong"></select>
+      </div>
+      <div class="modal-field">
+        <label for="setPromoMonth">호봉 승급월</label>
+        <select id="setPromoMonth">
+          <option value="1">1월</option><option value="2">2월</option><option value="3">3월</option>
+          <option value="4" selected>4월</option><option value="5">5월</option><option value="6">6월</option>
+          <option value="7">7월</option><option value="8">8월</option><option value="9">9월</option>
+          <option value="10">10월</option><option value="11">11월</option><option value="12">12월</option>
+        </select>
+      </div>
+      <div class="modal-field">
+        <label for="setHireDate">입사일</label>
+        <input type="date" id="setHireDate" value="2024-01-01">
+      </div>
+    </div>
+    <div class="modal-preview" id="setupPreview"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-ghost" id="closeSetupBtn">닫기</button>
+      <button type="button" class="btn-primary" id="saveSetupBtn">저장하고 시작하기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  function _sg(s, k) { try { return s.getItem(k); } catch(e) { return null; } }
+  function _ss(s, k, v) { try { s.setItem(k, v); } catch(e) {} }
+  const PAY_TABLE_2026 = {
+    8: [2162100,2195700,2233800,2341400,2454200,2569500,2687700,2803100,2916400,3028400,3134900,3239100,3338400,3434300,3524900,3608500,3689500,3766400,3837000,3904000,3963800,4020200,4072900,4119300,4161400,4200000,4235000,4265000,4293000,4318000],
+    7: [2313900,2367900,2423800,2537200,2654600,2777200,2903400,3029500,3152100,3273200,3390000,3503600,3613200,3719100,3821000,3915000,4005000,4089200,4166800,4241500,4309500,4374100,4433200,4489300,4541800,4589000,4632000,4671000,4707000,4740000,4771000,4800000],
+    6: [2563400,2686700,2813200,2941300,3070900,3201800,3331900,3461400,3590200,3715900,3836100,3953800,4068700,4179600,4285600,4387500,4482100,4573500,4658900,4738700,4814800,4884400,4951400,5011500,5067800,5120500,5169500,5214000,5256000,5295000,5331000,5364000],
+    5: [2932700,3063300,3196400,3331900,3469000,3606200,3743500,3879800,4014700,4146500,4274800,4398800,4519800,4636800,4749300,4857300,4960300,5058300,5150800,5237500,5319700,5396600,5468400,5534800,5596100,5651600,5702200,5748000,5790000,5828000]
+  };
+  const GRADE_RATES_2026 = {
+    8: { ot: 12113, night: 4038, rank: 175000 },
+    7: { ot: 12368, night: 4123, rank: 180000 },
+    6: { ot: 12728, night: 4243, rank: 185000 },
+    5: { ot: 13864, night: 4621, rank: 250000 }
+  };
+  const profile = {
+    grade: Number(_sg(localStorage, 'col2_sal_grade') || 7),
+    hobong: Number(_sg(localStorage, 'col2_sal_hobong') || 1),
+    promoMonth: Number(_sg(localStorage, 'col2_sal_promo_month') || 4),
+    hireDate: _sg(localStorage, 'col2_sal_hire_date') || '2024-01-01'
+  };
+  function getProfileGradeHobong(yyyy, mm) {
+    const now = new Date();
+    const promoCnt = (y, m) => y + (m >= profile.promoMonth ? 1 : 0);
+    const diff = promoCnt(yyyy, mm) - promoCnt(now.getFullYear(), now.getMonth() + 1);
+    const maxH = (PAY_TABLE_2026[profile.grade] || PAY_TABLE_2026[7]).length;
+    return { grade: profile.grade, hobong: Math.max(1, Math.min(maxH, profile.hobong + diff)) };
+  }
+  function getProfileBasePay(g, h) {
+    const arr = PAY_TABLE_2026[g] || PAY_TABLE_2026[7];
+    return arr[Math.max(0, Math.min(arr.length - 1, h - 1))];
+  }
+
+  const MONTHS = [
+    { id: '2026-01', label: '2026.01', title: '2026년 1월',  grade: 8, hobong: 2, weekdays: 21, d: 0, a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2026-02', label: '2026.02', title: '2026년 2월',  grade: 8, hobong: 2, weekdays: 17, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2026-03', label: '2026.03', title: '2026년 3월',  grade: 8, hobong: 2, weekdays: 21, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2026-04', label: '2026.04', title: '2026년 4월',  grade: 8, hobong: 3, weekdays: 22, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2026-05', label: '2026.05', title: '2026년 5월',  grade: 8, hobong: 3, weekdays: 18, d: 0,  a: 0, n: 0, leave: 0, extra: 0, saved_ot: 0 },
+    { id: '2026-06', label: '2026.06', title: '2026년 6월',  grade: 8, hobong: 3, weekdays: 21, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2026-07', label: '2026.07', title: '2026년 7월',  grade: 8, hobong: 3, weekdays: 22, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2026-08', label: '2026.08', title: '2026년 8월',  grade: 8, hobong: 3, weekdays: 20, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2026-09', label: '2026.09', title: '2026년 9월',  grade: 8, hobong: 3, weekdays: 20, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2026-10', label: '2026.10', title: '2026년 10월', grade: 8, hobong: 3, weekdays: 20, d: 0, a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2026-11', label: '2026.11', title: '2026년 11월', grade: 7, hobong: 2, weekdays: 21, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2026-12', label: '2026.12', title: '2026년 12월', grade: 7, hobong: 2, weekdays: 22, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2027-01', label: '2027.01', title: '2027년 1월',  grade: 7, hobong: 2, weekdays: 20, d: 0, d1: 0, a1: 0, a2: 0, n: 0, n1: 0, leave: 0, extra: 0, saved_ot: 0 },
+    { id: '2027-02', label: '2027.02', title: '2027년 2월',  grade: 7, hobong: 2, weekdays: 18, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2027-03', label: '2027.03', title: '2027년 3월',  grade: 7, hobong: 2, weekdays: 22, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2027-04', label: '2027.04', title: '2027년 4월',  grade: 7, hobong: 3, weekdays: 22, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2027-05', label: '2027.05', title: '2027년 5월',  grade: 7, hobong: 3, weekdays: 19, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2027-06', label: '2027.06', title: '2027년 6월',  grade: 7, hobong: 3, weekdays: 22, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2027-07', label: '2027.07', title: '2027년 7월',  grade: 7, hobong: 3, weekdays: 22, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2027-08', label: '2027.08', title: '2027년 8월',  grade: 7, hobong: 3, weekdays: 21, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2027-09', label: '2027.09', title: '2027년 9월',  grade: 7, hobong: 3, weekdays: 19, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2027-10', label: '2027.10', title: '2027년 10월', grade: 7, hobong: 3, weekdays: 19, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2027-11', label: '2027.11', title: '2027년 11월', grade: 7, hobong: 3, weekdays: 22, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 },
+    { id: '2027-12', label: '2027.12', title: '2027년 12월', grade: 7, hobong: 3, weekdays: 22, d: 0,  a: 0, n: 0, leave: 0, extra: 0,   saved_ot: 0 }
+  ];
+
+  const BONUS_ITEMS = [
+    { id: '2026-01-reg',  after: '2026-01', label: '2026.01 정근',   title: '2026년 1월 정근수당',   sub: '본봉 × 10% · 별도 지급', grade: 8, hobong: 2, defaultGross: 219570 },
+    { id: '2026-02-hol',  after: '2026-02', label: '2026.02 명절',   title: '2026년 2월 명절상여금', sub: '본봉 × 60% · 별도 지급', grade: 8, hobong: 2, defaultGross: 1317420 },
+    { id: '2026-03-perf', after: '2026-03', label: '2026.03 성과급', title: '2026년 3월 성과급',     sub: '성과상여금 · 별도 지급', grade: 8, hobong: 2, defaultGross: 3417000 },
+    { id: '2026-07-reg',  after: '2026-07', label: '2026.07 정근',   title: '2026년 7월 정근수당',   sub: '본봉 × 20% · 별도 지급', grade: 8, hobong: 3, defaultGross: 446760 },
+    { id: '2026-09-hol',  after: '2026-09', label: '2026.09 명절',   title: '2026년 9월 명절상여금', sub: '본봉 × 60% · 별도 지급', grade: 8, hobong: 3, defaultGross: 1340280 },
+    { id: '2026-12-ot',   after: '2026-12', label: '2026.12 수당',   title: '2026년 12월 시간외·야간', sub: '12월 말 별도 지급 · 12월 근무표 연동', grade: 7, hobong: 2, sourceMonthId: '2026-12' },
+    { id: '2027-01-reg',  after: '2027-01', label: '2027.01 정근',   title: '2027년 1월 정근수당',   sub: '본봉 × 20% · 별도 지급', grade: 7, hobong: 2, defaultGross: 473580 },
+    { id: '2027-02-hol',  after: '2027-02', label: '2027.02 명절',   title: '2027년 2월 명절상여금', sub: '본봉 × 60% · 별도 지급', grade: 7, hobong: 2, defaultGross: 1420740 },
+    { id: '2027-04-perf', after: '2027-04', label: '2027.04 성과급', title: '2027년 4월 성과급',     sub: '성과상여금 · 직접 입력', grade: 7, hobong: 3, defaultGross: 0 },
+    { id: '2027-07-reg',  after: '2027-07', label: '2027.07 정근',   title: '2027년 7월 정근수당',   sub: '본봉 × 20% · 별도 지급', grade: 7, hobong: 3, defaultGross: 484760 },
+    { id: '2027-09-hol',  after: '2027-09', label: '2027.09 명절',   title: '2027년 9월 명절상여금', sub: '본봉 × 60% · 별도 지급', grade: 7, hobong: 3, defaultGross: 1454280 },
+    { id: '2027-12-ot',   after: '2027-12', label: '2027.12 수당',   title: '2027년 12월 시간외·야간', sub: '12월 말 별도 지급 · 12월 근무표 연동', grade: 7, hobong: 3, sourceMonthId: '2027-12' }
+  ];
+
+  const TABS = [];
+  function rebuildTabs() {
+    TABS.length = 0;
+    MONTHS.forEach(m => {
+      TABS.push({ kind: 'month', ...m });
+      BONUS_ITEMS.filter(b => b.after === m.id).forEach(b => {
+        TABS.push({ kind: 'bonus', ...b });
+      });
+    });
+  }
+
+  function countWeekdaysSimple(yyyy, mm) {
+    const days = new Date(yyyy, mm, 0).getDate();
+    let cnt = 0;
+    for (let d = 1; d <= days; d++) {
+      const dow = new Date(yyyy, mm - 1, d).getDay();
+      if (dow === 0 || dow === 6) continue;
+      if ((mm === 1 && d === 1) || (mm === 3 && d === 1) || (mm === 5 && d === 5) ||
+          (mm === 6 && d === 6) || (mm === 8 && d === 15) || (mm === 10 && d === 3) ||
+          (mm === 10 && d === 9) || (mm === 12 && d === 25)) continue;
+      cnt++;
+    }
+    return cnt;
+  }
+
+  let minYear = Number(safeGet(localStorage, 'col2_sal_min_year') || 2026);
+  if (isNaN(minYear) || minYear > 2026) minYear = 2026;
+  const generatedPastYears = new Set();
+
+  function ensurePastYear(yyyy) {
+    if (yyyy >= 2026 || generatedPastYears.has(yyyy)) return;
+    generatedPastYears.add(yyyy);
+    if (yyyy < minYear) {
+      minYear = yyyy;
+      safeSet(localStorage, 'col2_sal_min_year', String(minYear));
+    }
+    for (let mm = 1; mm <= 12; mm++) {
+      const padM = String(mm).padStart(2, '0');
+      const id = `${yyyy}-${padM}`;
+      if (!MONTHS.some(x => x.id === id)) {
+        let hobong = 1;
+        if (yyyy === 2025 && mm >= 4) hobong = 2;
+        else if (yyyy < 2024) hobong = 1;
+        MONTHS.push({
+          id,
+          label: `${yyyy}.${padM}`,
+          title: `${yyyy}년 ${mm}월`,
+          grade: 8,
+          hobong,
+          weekdays: countWeekdaysSimple(yyyy, mm),
+          d: 0, a: 0, n: 0, leave: 0, extra: 0, saved_ot: 0
+        });
+      }
+      if ((mm === 1 || mm === 7) && !BONUS_ITEMS.some(b => b.id === `${id}-reg`)) {
+        const baseFor = hobongVal => hobongVal >= 2 ? 2195700 : 2162100;
+        const hVal = (yyyy === 2025 && mm >= 4) ? 2 : 1;
+        BONUS_ITEMS.push({
+          id: `${id}-reg`, after: id,
+          label: `${yyyy}.${padM} 정근`,
+          title: `${yyyy}년 ${mm}월 정근수당`,
+          sub: '본봉 × 10% · 별도 지급',
+          grade: 8, hobong: hVal,
+          defaultGross: Math.floor((baseFor(hVal) * 0.1) / 10) * 10
+        });
+      }
+      if ((mm === 2 || mm === 9) && !BONUS_ITEMS.some(b => b.id === `${id}-hol`)) {
+        const hVal = (yyyy === 2025 && mm >= 4) ? 2 : 1;
+        const baseFor = hVal >= 2 ? 2195700 : 2162100;
+        BONUS_ITEMS.push({
+          id: `${id}-hol`, after: id,
+          label: `${yyyy}.${padM} 명절`,
+          title: `${yyyy}년 ${mm}월 명절상여금`,
+          sub: '본봉 × 60% · 별도 지급',
+          grade: 8, hobong: hVal,
+          defaultGross: Math.floor((baseFor * 0.6) / 10) * 10
+        });
+      }
+      if (mm === 3 && !BONUS_ITEMS.some(b => b.id === `${id}-perf`)) {
+        BONUS_ITEMS.push({
+          id: `${id}-perf`, after: id,
+          label: `${yyyy}.${padM} 성과급`,
+          title: `${yyyy}년 3월 성과급`,
+          sub: '성과상여금 · 직접 입력',
+          grade: 8, hobong: 1, defaultGross: 0
+        });
+      }
+      if (mm === 12 && !BONUS_ITEMS.some(b => b.id === `${id}-ot`)) {
+        BONUS_ITEMS.push({
+          id: `${id}-ot`, after: id,
+          label: `${yyyy}.12 수당`,
+          title: `${yyyy}년 12월 시간외·야간`,
+          sub: '12월 말 별도 지급 · 12월 근무표 연동',
+          grade: 8, hobong: yyyy === 2025 ? 2 : 1,
+          sourceMonthId: id
+        });
+      }
+    }
+    MONTHS.sort((a, b) => a.id.localeCompare(b.id));
+    rebuildTabs();
+  }
+
+  for (let y = 2025; y >= minYear; y--) ensurePastYear(y);
+
+  let maxYear = Number(safeGet(localStorage, 'col2_sal_max_year') || 2027);
+  if (isNaN(maxYear) || maxYear < 2027) maxYear = 2027;
+  const generatedFutureYears = new Set();
+
+  function ensureFutureYear(yyyy) {
+    if (yyyy <= 2027 || generatedFutureYears.has(yyyy)) return;
+    generatedFutureYears.add(yyyy);
+    if (yyyy > maxYear) {
+      maxYear = yyyy;
+      safeSet(localStorage, 'col2_sal_max_year', String(maxYear));
+    }
+    for (let mm = 1; mm <= 12; mm++) {
+      const padM = String(mm).padStart(2, '0');
+      const id = `${yyyy}-${padM}`;
+      const gh = getProfileGradeHobong(yyyy, mm);
+      const basePay = getProfileBasePay(gh.grade, gh.hobong);
+      if (!MONTHS.some(x => x.id === id)) {
+        MONTHS.push({
+          id,
+          label: `${yyyy}.${padM}`,
+          title: `${yyyy}년 ${mm}월`,
+          grade: gh.grade,
+          hobong: gh.hobong,
+          weekdays: countWeekdaysSimple(yyyy, mm),
+          d: 0, d1: 0, a1: 0, a2: 0, n: 0, n1: 0, leave: 0, extra: 0, saved_ot: 0
+        });
+      }
+      if ((mm === 1 || mm === 7) && !BONUS_ITEMS.some(b => b.id === `${id}-reg`)) {
+        const regRate = getRegularBonusRate({ id });
+        BONUS_ITEMS.push({
+          id: `${id}-reg`, after: id,
+          label: `${yyyy}.${padM} 정근`,
+          title: `${yyyy}년 ${mm}월 정근수당`,
+          sub: `본봉 × ${Math.round(regRate * 100)}% · 별도 지급`,
+          grade: gh.grade, hobong: gh.hobong,
+          defaultGross: Math.floor((basePay * regRate) / 10) * 10
+        });
+      }
+      if ((mm === 2 || mm === 9) && !BONUS_ITEMS.some(b => b.id === `${id}-hol`)) {
+        BONUS_ITEMS.push({
+          id: `${id}-hol`, after: id,
+          label: `${yyyy}.${padM} 명절`,
+          title: `${yyyy}년 ${mm}월 명절상여금`,
+          sub: '본봉 × 60% · 별도 지급',
+          grade: gh.grade, hobong: gh.hobong,
+          defaultGross: Math.floor((basePay * 0.6) / 10) * 10
+        });
+      }
+      if (mm === 4 && !BONUS_ITEMS.some(b => b.id === `${id}-perf`)) {
+        BONUS_ITEMS.push({
+          id: `${id}-perf`, after: id,
+          label: `${yyyy}.04 성과급`,
+          title: `${yyyy}년 4월 성과급`,
+          sub: '성과상여금 · 직접 입력',
+          grade: gh.grade, hobong: gh.hobong, defaultGross: 0
+        });
+      }
+      if (mm === 12 && !BONUS_ITEMS.some(b => b.id === `${id}-ot`)) {
+        BONUS_ITEMS.push({
+          id: `${id}-ot`, after: id,
+          label: `${yyyy}.12 수당`,
+          title: `${yyyy}년 12월 시간외·야간`,
+          sub: '12월 말 별도 지급 · 12월 근무표 연동',
+          grade: gh.grade, hobong: gh.hobong, sourceMonthId: id
+        });
+      }
+    }
+    MONTHS.sort((a, b) => a.id.localeCompare(b.id));
+    rebuildTabs();
+  }
+
+  for (let y = 2028; y <= maxYear; y++) ensureFutureYear(y);
+  rebuildTabs();
+
+  function loadBonusState(b) {
+    if (b.sourceMonthId) {
+      const src = MONTHS.find(m => m.id === b.sourceMonthId);
+      const earned = src ? calcEarned(src) : { otPay: 0, nightPay: 0, otHours: 0, nightHours: 0, rates: { ot: 12368, night: 4123 } };
+      return {
+        gross: earned.otPay + earned.nightPay,
+        ded: 0,
+        earned
+      };
+    }
+    const rawG = safeGet(localStorage, `col2_sal_b_${b.id}_gross`);
+    const rawD = safeGet(localStorage, `col2_sal_b_${b.id}_ded`);
+    return {
+      gross: rawG !== null ? Number(rawG) : b.defaultGross,
+      ded: rawD !== null ? Number(rawD) : 0
+    };
+  }
+  function saveBonusKey(id, field, val) {
+    safeSet(localStorage, `col2_sal_b_${id}_${field}`, String(val));
+  }
+
+  const SHIFTS_2026 = [
+    { key: 'd',  tag: 'D',  cls: 'tag-d', name: 'D',  desc: '08:45~18:00 · 9.25h',  hours: 9.25,  night: false },
+    { key: 'm',  tag: 'M',  cls: 'tag-m', name: 'M',  desc: '07:00~15:00 · 8h',     hours: 8,     night: false },
+    { key: 'a',  tag: 'A',  cls: 'tag-a', name: 'A',  desc: '10:45~20:45 · 10h',    hours: 10,    night: false },
+    { key: 'n',  tag: 'N',  cls: 'tag-n', name: 'N',  desc: '17:45~09:00 · 15.25h', hours: 15.25, night: true },
+    { key: 'n2', tag: 'N2', cls: 'tag-n', name: 'N2', desc: '18:45~07:45 · 13h',    hours: 13,    night: true },
+    { key: 'n3', tag: 'N3', cls: 'tag-n', name: 'N3', desc: '20:45~09:00 · 12.25h', hours: 12.25, night: true }
+  ];
+
+  const SHIFTS_2027 = [
+    { key: 'd',  tag: 'D',  cls: 'tag-d', name: 'D',  desc: '08:50~17:50 · 9h',    hours: 9,    night: false },
+    { key: 'd1', tag: 'D1', cls: 'tag-m', name: 'D1', desc: '11:00~17:00 · 6h',    hours: 6,    night: false },
+    { key: 'a1', tag: 'A1', cls: 'tag-a', name: 'A1', desc: '10:45~20:45 · 10h',   hours: 10,   night: false },
+    { key: 'a2', tag: 'A2', cls: 'tag-a', name: 'A2', desc: '13:45~21:45 · 8h',    hours: 8,    night: false },
+    { key: 'n',  tag: 'N',  cls: 'tag-n', name: 'N',  desc: '17:35~09:05 · 15.5h', hours: 15.5, night: true },
+    { key: 'n1', tag: 'N1', cls: 'tag-n', name: 'N1', desc: '21:05~09:05 · 12h',   hours: 12,   night: true }
+  ];
+
+  function getShiftsForMonth(m) {
+    return m.id >= '2027-01' ? SHIFTS_2027 : SHIFTS_2026;
+  }
+
+  function getRegularBonusRate(m) {
+    const mm = m.id.slice(5);
+    if (mm !== '01' && mm !== '07') return 0;
+    const yyyy = Number(m.id.slice(0, 4));
+    const mNum = Number(mm);
+    const parts = (profile.hireDate || '2024-01-01').split('-').map(Number);
+    const hY = parts[0] || 2024, hM = parts[1] || 1, hD = parts[2] || 1;
+    let years = yyyy - hY - (mNum < hM || (mNum === hM && 1 < hD) ? 1 : 0);
+    years = Math.max(0, years);
+    if (years < 2) return 0.10;
+    if (years < 5) return 0.20;
+    if (years < 6) return 0.25;
+    if (years < 7) return 0.30;
+    if (years < 8) return 0.35;
+    if (years < 9) return 0.40;
+    if (years < 10) return 0.45;
+    return 0.50;
+  }
+
+  function getMonthDefaults(m) {
+    const [yyyy, mm] = m.id.split('-').map(Number);
+    const gh = getProfileGradeHobong(yyyy, mm);
+    const basePay = getProfileBasePay(gh.grade, gh.hobong);
+    const gr = GRADE_RATES_2026[gh.grade] || GRADE_RATES_2026[7];
+    const parts = (profile.hireDate || '2024-01-01').split('-').map(Number);
+    let yrs = 0;
+    if (parts.length === 3 && !isNaN(parts[0])) {
+      yrs = yyyy - parts[0] - (mm < parts[1] || (mm === parts[1] && 1 < parts[2]) ? 1 : 0);
+      yrs = Math.max(0, yrs);
+    }
+    const longevityPay = yrs < 5 ? 30000 : yrs < 7 ? 50000 : yrs < 10 ? 60000 : yrs < 15 ? 80000 : yrs < 20 ? 100000 : yrs < 25 ? 110000 : 130000;
+    const rankPay = gr.rank;
+    const stdMonthly = basePay + rankPay + 160000 + 40000 + 200000 + 100000 + longevityPay;
+    const dedPension = Math.floor((stdMonthly * 0.09) / 10) * 10;
+    const dedHealth = Math.floor((stdMonthly * 0.03595) / 10) * 10;
+    const dedLtcVal = Math.floor((dedHealth * 0.1314047) / 10) * 10;
+    const dedUnion = Math.floor((basePay * 0.008) / 10) * 10;
+    const dedYearEndHealth = 0;
+    const dedYearEndLtc = 0;
+    const isJan26 = false;
+    const bonusRegular = (mm === 1 || mm === 7) ? Math.round(basePay * getRegularBonusRate(m)) : 0;
+    const bonusHoliday = (mm === 2 || mm === 9) ? Math.round(basePay * 0.6) : 0;
+    return {
+      d: m.d, m: 0, a: m.a, n: m.n, n2: 0, n3: 0,
+      d1: 0, a1: 0, a2: 0, n1: 0,
+      leave: m.leave, sick: m.sick || 0, extra: m.extra, saved_ot: m.saved_ot || 0, used_ot: 0, weekdays: m.weekdays,
+      base_pay: basePay,
+      rank_pay: rankPay,
+      meal_pay: 160000,
+      longevity_pay: longevityPay,
+      hazard_pay: 40000,
+      atc_pay: 50000,
+      atc_extra_pay: 100000,
+      bonus_regular: bonusRegular, bonus_holiday: bonusHoliday,
+      bonus_perf: 0,
+      bonus_retro: 0,
+      bonus_hardship: 0,
+      ded_pension: dedPension, ded_health: dedHealth, ded_ltc: dedLtcVal, ded_union: dedUnion, ded_etc: 0,
+      yearend_pay_refund: 0,
+      ded_yearend_health: dedYearEndHealth, ded_yearend_ltc: dedYearEndLtc, ded_yearend_tax: 0
+    };
+  }
+
+  function getRates(m) {
+    const [yyyy, mm] = m.id.split('-').map(Number);
+    const gh = getProfileGradeHobong(yyyy, mm);
+    const gr = GRADE_RATES_2026[gh.grade] || GRADE_RATES_2026[7];
+    return { ot: gr.ot, night: gr.night };
+  }
+
+  function safeGet(store, k) {
+    try { return store.getItem(k); } catch (e) { return null; }
+  }
+  function safeSet(store, k, v) {
+    try { store.setItem(k, v); } catch (e) {}
+  }
+  function safeRemove(store, k) {
+    try { store.removeItem(k); } catch (e) {}
+  }
+
+  const _now = new Date();
+  const _todayYm = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
+  let currentMonthId = TABS.some(t => t.id === _todayYm) ? _todayYm : '2026-12';
+
+  let taxRate = Number(safeGet(localStorage, 'col2_sal_rate') || '1.0');
+  if (![0.8, 1.0, 1.2].includes(taxRate)) taxRate = 1.0;
+
+  function loadMonthState(m) {
+    const defs = getMonthDefaults(m);
+    const st = {};
+    Object.keys(defs).forEach(k => {
+      const saved = safeGet(localStorage, `col2_sal_m_${m.id}_${k}`);
+      st[k] = (saved !== null && saved !== '' && !isNaN(Number(saved))) ? Number(saved) : defs[k];
+    });
+    return st;
+  }
+
+  function saveMonthKey(mId, k, v) {
+    safeSet(localStorage, `col2_sal_m_${mId}_${k}`, String(v));
+  }
+
+  function hasUserEdited(mId) {
+    const found = MONTHS.find(x => x.id === mId);
+    if (!found) return false;
+    return Object.keys(getMonthDefaults(found)).some(
+      k => safeGet(localStorage, `col2_sal_m_${mId}_${k}`) !== null
+    );
+  }
+
+  const ACTUAL_TAX_2026 = {};
+
+  const TAX_TABLE_1 = [
+    [1060, 0], [1500, 8920], [2000, 19520], [2500, 35600],
+    [2550, 37310], [2800, 56900], [3000, 74350], [3140, 86330],
+    [3200, 91460], [3220, 93170], [3240, 95430], [3260, 97880],
+    [3280, 100320], [3300, 102770], [3320, 105210], [3340, 107660],
+    [3360, 110100], [3380, 112550], [3400, 114990], [3420, 117440],
+    [3440, 119880], [3460, 122330], [3480, 124770], [3500, 127220],
+    [3520, 129660], [3540, 132110], [3560, 134550], [3580, 137000],
+    [3600, 139440], [3620, 141890], [3640, 144330], [3700, 151670],
+    [3720, 154110], [3820, 169260], [3960, 190620], [4000, 195960],
+    [4260, 230670], [4300, 236010], [4700, 293390], [4880, 318640],
+    [5100, 349490], [5640, 425230], [5860, 475720], [6500, 622500],
+    [7000, 738000]
+  ];
+
+  function lookupIncomeTax(taxableWon, rate) {
+    const k = Math.floor(taxableWon / 1000);
+    if (k < 1060) return { tax: 0, bracket: '1,060천원 미만' };
+    const stepLow = Math.floor(k / 20) * 20;
+    const stepHigh = stepLow + 20;
+    let base = 0;
+    for (let i = 0; i < TAX_TABLE_1.length - 1; i++) {
+      const [x0, y0] = TAX_TABLE_1[i];
+      const [x1, y1] = TAX_TABLE_1[i + 1];
+      if (stepLow >= x0 && stepLow <= x1) {
+        const ratio = (stepLow - x0) / (x1 - x0);
+        base = Math.round((y0 + ratio * (y1 - y0)) / 10) * 10;
+        break;
+      }
+    }
+    if (stepLow > 7000) {
+      base = 738000 + Math.round(((stepLow - 7000) * 1000 * 0.24) / 10) * 10;
+    }
+    const tax = Math.floor((base * rate) / 10) * 10;
+    return {
+      tax,
+      bracket: stepLow.toLocaleString() + '~' + stepHigh.toLocaleString() + '천원'
+    };
+  }
+
+  function calcEarned(m) {
+    const st = loadMonthState(m);
+    const rates = getRates(m);
+    const shifts = getShiftsForMonth(m);
+    const baseHours = st.weekdays * 8;
+    let shiftHours = 0;
+    let nightShifts = 0;
+    shifts.forEach(s => {
+      const cnt = st[s.key] || 0;
+      shiftHours += cnt * s.hours;
+      if (s.night) nightShifts += cnt;
+    });
+    const totalHours = shiftHours + (st.leave + (st.sick || 0)) * 8 + st.extra;
+    const rawOtHours = Math.floor(Math.max(0, totalHours - baseHours));
+    const savedOtHours = Math.min(Math.max(0, st.saved_ot || 0), rawOtHours);
+    const otHours = Math.max(0, rawOtHours - savedOtHours);
+    const nightHours = nightShifts * 8;
+    const otPay = Math.floor((otHours * rates.ot) / 10) * 10;
+    const nightPay = Math.floor((nightHours * rates.night) / 10) * 10;
+    return { st, rates, baseHours, rawOtHours, savedOtHours, otHours, nightHours, otPay, nightPay };
+  }
+
+  function calcMonth(m) {
+    const idx = MONTHS.findIndex(x => x.id === m.id);
+    const earned = calcEarned(m);
+    const st = earned.st;
+    let paidOtHours = 0;
+    let paidNightHours = 0;
+    let paidOtPay = 0;
+    let paidNightPay = 0;
+    let paidRates = earned.rates;
+    if (idx > 0 && m.id !== '2027-01') {
+      const prev = calcEarned(MONTHS[idx - 1]);
+      paidOtHours = prev.otHours;
+      paidNightHours = prev.nightHours;
+      paidOtPay = prev.otPay;
+      paidNightPay = prev.nightPay;
+      paidRates = prev.rates;
+    }
+
+    const fixedAllowanceSum = st.rank_pay + st.meal_pay + st.longevity_pay + st.hazard_pay + st.atc_pay + st.atc_extra_pay;
+    const extraAllowanceSum = paidOtPay + paidNightPay;
+    const etcAllowanceSum = st.bonus_retro + (st.bonus_hardship || 0);
+    const specialBonusSum = st.bonus_regular + st.bonus_holiday + st.bonus_perf;
+    const fixedDedSum = st.ded_pension + st.ded_health + st.ded_ltc + st.ded_union + st.ded_etc;
+    const yearEndDedSum = st.ded_yearend_health + st.ded_yearend_ltc + (st.ded_yearend_tax || 0);
+    const otherDedSum = fixedDedSum + yearEndDedSum;
+
+    const yearEndPaySum = st.yearend_pay_refund || 0;
+    const gross = st.base_pay + fixedAllowanceSum + extraAllowanceSum + etcAllowanceSum + yearEndPaySum;
+    const taxable = Math.max(0, gross - st.meal_pay - yearEndPaySum);
+    const actualTax = ACTUAL_TAX_2026[m.id];
+    let incTax, locTax, bracket, isActualTax = false;
+    const rawTaxOvr = safeGet(localStorage, `col2_sal_m_${m.id}_inc_tax_override`);
+    if (rawTaxOvr !== null && rawTaxOvr !== '') {
+      incTax = Math.max(0, Number(rawTaxOvr) || 0);
+      locTax = Math.floor(incTax / 100) * 10;
+      bracket = '직접 입력';
+      isActualTax = true;
+    } else if (actualTax) {
+      if (taxRate === 1.0) {
+        incTax = actualTax.inc;
+        locTax = actualTax.loc;
+        bracket = '실제 명세서';
+      } else {
+        incTax = Math.floor((actualTax.inc * taxRate) / 10) * 10;
+        locTax = Math.floor(incTax / 100) * 10;
+        bracket = '실제 명세서 (' + Math.round(taxRate * 100) + '%)';
+      }
+      isActualTax = true;
+    } else {
+      const taxBase = taxable + 265000;
+      const res = lookupIncomeTax(taxBase, taxRate);
+      incTax = res.tax;
+      locTax = Math.floor(incTax / 100) * 10;
+      bracket = '과세 ' + res.bracket + ' (추정)';
+    }
+    const taxSum = incTax + locTax;
+    const net = gross - taxSum - otherDedSum;
+    const shifts = getShiftsForMonth(m);
+    const shiftSum = shifts.reduce((acc, s) => acc + (st[s.key] || 0), 0);
+    const hasWork = (shiftSum + st.leave + (st.sick || 0) + st.extra) > 0;
+    return {
+      st, rates: paidRates, baseHours: earned.baseHours, hasWork,
+      rawOtHours: earned.rawOtHours, savedOtHours: earned.savedOtHours,
+      earnedOtHours: earned.otHours, earnedNightHours: earned.nightHours,
+      otHours: paidOtHours, nightHours: paidNightHours,
+      otPay: paidOtPay, nightPay: paidNightPay,
+      earnedRates: earned.rates,
+      fixedAllowanceSum, etcAllowanceSum, extraAllowanceSum, specialBonusSum, yearEndPaySum, fixedDedSum, yearEndDedSum, otherDedSum,
+      gross, taxable, incTax, locTax, taxSum, net, bracket, isActualTax
+    };
+  }
+
+  function fmt(n) {
+    return Math.round(n).toLocaleString('ko-KR') + '원';
+  }
+
+  function renderPills() {
+    const box = document.getElementById('monthPills');
+    box.innerHTML = '';
+    let activeBtn = null;
+
+    const addPastBtn = document.createElement('button');
+    addPastBtn.className = 'pill';
+    addPastBtn.style.borderStyle = 'dashed';
+    addPastBtn.style.color = 'var(--accent)';
+    addPastBtn.textContent = `+ ${minYear - 1}년`;
+    addPastBtn.addEventListener('click', () => {
+      const targetY = minYear - 1;
+      ensurePastYear(targetY);
+      selectMonth(`${targetY}-12`);
+    });
+    box.appendChild(addPastBtn);
+
+    TABS.forEach(t => {
+      const btn = document.createElement('button');
+      const isAct = t.id === currentMonthId;
+      btn.className = 'pill' + (t.kind === 'bonus' ? ' bonus-pill' : '') + (isAct ? ' active' : '');
+      btn.textContent = t.label.slice(2).replace(' 수당', '시간외').replace(' ', '');
+      btn.addEventListener('click', () => selectMonth(t.id));
+      box.appendChild(btn);
+      if (isAct) activeBtn = btn;
+    });
+
+    const addFutureBtn = document.createElement('button');
+    addFutureBtn.className = 'pill';
+    addFutureBtn.style.borderStyle = 'dashed';
+    addFutureBtn.style.color = 'var(--accent)';
+    addFutureBtn.textContent = `+ ${maxYear + 1}년`;
+    addFutureBtn.addEventListener('click', () => {
+      const targetY = maxYear + 1;
+      ensureFutureYear(targetY);
+      selectMonth(`${targetY}-01`);
+    });
+    box.appendChild(addFutureBtn);
+
+    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+      activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }
+
+  function formatSavedSummary(totalHours) {
+    if (totalHours <= 0) return '0시간';
+    const days = Math.floor(totalHours / 8);
+    const rem = totalHours % 8;
+    if (days > 0 && rem > 0) return `${totalHours}시간 (${days}일 ${rem}시간)`;
+    if (days > 0) return `${totalHours}시간 (${days}일)`;
+    return `${totalHours}시간`;
+  }
+
+  function renderCompare() {
+    const list = document.getElementById('compareList');
+    list.innerHTML = '';
+    let totalSaved = 0;
+    const entries = [];
+    MONTHS.forEach(m => {
+      const c = calcMonth(m);
+      totalSaved += (c.savedOtHours - (c.st.used_ot || 0));
+      const shifts = getShiftsForMonth(m);
+      const shiftSum = shifts.reduce((acc, s) => acc + (c.st[s.key] || 0), 0);
+      const activeData = c.hasWork || hasUserEdited(m.id);
+      if (activeData || m.id === currentMonthId) {
+        entries.push({ id: m.id, label: m.label, amount: c.hasWork ? c.net : 0, isBonus: false });
+      }
+      BONUS_ITEMS.filter(b => b.after === m.id).forEach(b => {
+        const bs = loadBonusState(b);
+        const bNet = Math.max(0, bs.gross);
+        if (bNet > 0 || b.id === currentMonthId) {
+          entries.push({ id: b.id, label: '+ ' + b.label.slice(5), amount: bNet, isBonus: true });
+        }
+      });
+    });
+
+    const monthEntries = entries.filter(e => !e.isBonus);
+    const curTab = TABS.find(t => t.id === currentMonthId);
+    const anchorId = (curTab && curTab.kind === 'bonus') ? (curTab.sourceMonthId || curTab.after) : currentMonthId;
+    let endIdx = monthEntries.findIndex(e => e.id === anchorId);
+    if (endIdx < 0) endIdx = monthEntries.length - 1;
+    const startIdx = Math.max(0, Math.min(endIdx - 11, monthEntries.length - 12));
+    const yearEntries = monthEntries.slice(startIdx, startIdx + 12);
+    const maxAmt = Math.max(1, ...yearEntries.map(e => e.amount));
+    yearEntries.forEach(e => {
+      const col = document.createElement('button');
+      col.className = 'vbar-col' + (e.id === currentMonthId ? ' active' : '');
+      const pct = e.amount > 0 ? Math.max(8, Math.round((e.amount / maxAmt) * 100)) : 0;
+      const shortAmt = e.amount > 0 ? Math.round(e.amount / 10000) : '-';
+      const shortLbl = parseInt(e.id.slice(5, 7), 10) + '월';
+      col.innerHTML = `
+        <span class="vbar-val mono">${shortAmt}</span>
+        <div class="vbar-track"><div class="vbar-fill" style="height:${pct}%"></div></div>
+        <span class="vbar-lbl">${shortLbl}</span>
+      `;
+      col.addEventListener('click', () => selectMonth(e.id));
+      list.appendChild(col);
+    });
+
+    const summaryText = formatSavedSummary(totalSaved);
+    document.getElementById('totalSavedBadge').textContent = `누적 연가저축 ${summaryText}`;
+    document.getElementById('savedOtDesc').textContent = `수당 대신 연가로 저축 · 누적 ${summaryText}`;
+  }
+
+  function renderShiftSteppers(m, st) {
+    const box = document.getElementById('shiftSteppers');
+    const shifts = getShiftsForMonth(m);
+    document.getElementById('shiftRuleBadge').textContent = m.id >= '2027-01' ? '2027년 개편 근무표' : '2026년 근무표';
+    box.innerHTML = '';
+    shifts.forEach(s => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `
+        <div class="row-left">
+          <div class="shift-tag ${s.cls}">${s.tag}</div>
+          <div class="row-info">
+            <div class="row-name">${s.name}</div>
+            <div class="row-desc">${s.desc}</div>
+          </div>
+        </div>
+        <div class="ctrl">
+          <button class="btn-step" data-key="${s.key}" data-delta="-1">−</button>
+          <span class="val-box mono">${st[s.key] || 0}</span>
+          <button class="btn-step" data-key="${s.key}" data-delta="1">+</button>
+        </div>
+      `;
+      row.querySelectorAll('.btn-step').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const curM = MONTHS.find(x => x.id === currentMonthId);
+          const curSt = loadMonthState(curM);
+          const d = Number(btn.dataset.delta);
+          saveMonthKey(curM.id, s.key, Math.max(0, (curSt[s.key] || 0) + d));
+          render();
+        });
+      });
+      box.appendChild(row);
+    });
+  }
+
+  function render() {
+    const idx = TABS.findIndex(t => t.id === currentMonthId);
+    const tab = TABS[idx >= 0 ? idx : 0];
+    currentMonthId = tab.id;
+
+    document.getElementById('prevMonth').disabled = false;
+    document.getElementById('nextMonth').disabled = idx >= TABS.length - 1;
+    document.getElementById('monthHeading').textContent = tab.title;
+
+    const regView = document.getElementById('regularView');
+    const bonView = document.getElementById('bonusView');
+
+    if (tab.kind === 'bonus') {
+      regView.style.display = 'none';
+      bonView.style.display = 'block';
+      const bs = loadBonusState(tab);
+      let taxSum = 0, incTax = 0, locTax = 0;
+      if (tab.sourceMonthId && bs.gross > 0) {
+        const autoTax = lookupIncomeTax(bs.gross, taxRate).tax;
+        const rawOverride = safeGet(localStorage, `col2_sal_b_${tab.id}_inctax`);
+        incTax = rawOverride !== null && rawOverride !== '' ? Math.max(0, Number(rawOverride) || 0) : autoTax;
+        locTax = Math.floor((incTax * 0.1) / 10) * 10;
+        taxSum = incTax + locTax;
+      }
+      const bNet = Math.max(0, bs.gross - taxSum);
+      document.getElementById('monthMeta').textContent = `${getProfileGradeHobong(Number(tab.id.slice(0,4)), Number(tab.id.slice(5,7))).grade}급 ${getProfileGradeHobong(Number(tab.id.slice(0,4)), Number(tab.id.slice(5,7))).hobong}호봉 · ${tab.sub}`;
+      document.getElementById('heroLabel').textContent = '별도 지급 실수령액';
+      document.getElementById('netPay').textContent = fmt(bNet);
+      document.getElementById('grossPay').textContent = fmt(bs.gross);
+      document.getElementById('dedTotalHero').textContent = fmt(taxSum);
+      document.getElementById('bonusCardTitle').textContent = tab.title;
+      document.getElementById('bonusCardSub').textContent = tab.sub;
+      const fixedRow = document.getElementById('bonusFixedRow');
+      const otRows = document.getElementById('bonusOtRows');
+      const perfWrap = document.getElementById('perfGradeWrap');
+      const isPerf = tab.id.endsWith('-perf');
+      perfWrap.style.display = isPerf ? 'flex' : 'none';
+      if (isPerf) {
+        document.getElementById('sel_perf_grade').value = safeGet(localStorage, `col2_sal_b_${tab.id}_pgrade`) || '';
+      }
+      if (tab.sourceMonthId && bs.earned) {
+        fixedRow.style.display = 'none';
+        otRows.style.display = 'block';
+        document.getElementById('bon_ot_lbl').textContent = `시간외수당 (${bs.earned.otHours}h × ${bs.earned.rates.ot.toLocaleString()}원)`;
+        document.getElementById('bon_ot_val').textContent = fmt(bs.earned.otPay);
+        document.getElementById('bon_night_lbl').textContent = `야간수당 (${bs.earned.nightHours}h × ${bs.earned.rates.night.toLocaleString()}원)`;
+        document.getElementById('bon_night_val').textContent = fmt(bs.earned.nightPay);
+        const bonTaxInp = document.getElementById('inp_bonus_inctax');
+        if (document.activeElement !== bonTaxInp) bonTaxInp.value = Math.round(incTax).toLocaleString('ko-KR');
+        document.getElementById('bon_loctax').textContent = '-' + fmt(locTax);
+      } else {
+        fixedRow.style.display = 'flex';
+        otRows.style.display = 'none';
+        const gInp = document.getElementById('inp_bonus_gross');
+        if (document.activeElement !== gInp) gInp.value = Math.round(bs.gross).toLocaleString('ko-KR');
+      }
+      document.getElementById('bd_bonus_net').textContent = fmt(bNet);
+    } else {
+      regView.style.display = 'block';
+      bonView.style.display = 'none';
+      const m = tab;
+      const c = calcMonth(m);
+      document.getElementById('monthMeta').textContent = `${getProfileGradeHobong(Number(m.id.slice(0,4)), Number(m.id.slice(5))).grade}급 ${getProfileGradeHobong(Number(m.id.slice(0,4)), Number(m.id.slice(5))).hobong}호봉 · 평일 ${m.weekdays}일 (${c.baseHours}시간)`;
+
+      renderShiftSteppers(m, c.st);
+      document.getElementById('val_leave').textContent = c.st.leave;
+      document.getElementById('val_sick').textContent = c.st.sick || 0;
+      const extraInp = document.getElementById('val_extra');
+      const savedOtInp = document.getElementById('val_saved_ot');
+      const usedOtInp = document.getElementById('val_used_ot');
+      if (document.activeElement !== extraInp) extraInp.value = String(c.st.extra);
+      if (document.activeElement !== savedOtInp) savedOtInp.value = String(c.savedOtHours);
+      if (document.activeElement !== usedOtInp) usedOtInp.value = String(c.st.used_ot || 0);
+
+      document.querySelectorAll('#regularView .sub-input[data-item]').forEach(inp => {
+        const k = inp.dataset.item;
+        if (document.activeElement !== inp) {
+          inp.value = Math.round(c.st[k] || 0).toLocaleString('ko-KR');
+        }
+      });
+
+      document.querySelectorAll('.seg button').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.rate) === taxRate);
+      });
+
+      const totalDed = c.taxSum + c.otherDedSum;
+      document.getElementById('heroLabel').textContent = '예상 세후 실수령액';
+      const netEl = document.getElementById('netPay');
+      if (c.hasWork) {
+        netEl.textContent = fmt(c.net);
+        netEl.style.color = '';
+        netEl.style.fontSize = '';
+        document.getElementById('grossPay').textContent = fmt(c.gross);
+        document.getElementById('dedTotalHero').textContent = fmt(totalDed);
+      } else {
+        netEl.textContent = '근무 미입력';
+        netEl.style.color = 'var(--muted)';
+        netEl.style.fontSize = '18px';
+        document.getElementById('grossPay').textContent = '-';
+        document.getElementById('dedTotalHero').textContent = '-';
+      }
+      const earnedSum = c.earnedOtHours * c.earnedRates.ot + c.earnedNightHours * c.earnedRates.night;
+      const earnedOtPay = Math.floor((c.earnedOtHours * c.earnedRates.ot) / 10) * 10;
+      const earnedNightPay = Math.floor((c.earnedNightHours * c.earnedRates.night) / 10) * 10;
+      const targetText = m.id.endsWith('-12') ? '12월 말 별도 수당 반영' : '다음 달 급여 반영';
+      document.getElementById('earnedPreviewLbl').textContent = `${targetText} (시간외 ${c.earnedOtHours}h · 야간 ${c.earnedNightHours}h)`;
+      document.getElementById('earnedPreviewVal').textContent = fmt(earnedOtPay + earnedNightPay);
+
+      document.getElementById('bd_base').textContent = fmt(c.st.base_pay);
+      document.getElementById('bd_fixed').textContent = fmt(c.fixedAllowanceSum);
+      document.getElementById('bd_etc').textContent = fmt(c.etcAllowanceSum);
+      document.getElementById('bd_extra').textContent = fmt(c.extraAllowanceSum);
+      document.getElementById('bd_ot_label').textContent = `시간외수당(전월 ${c.otHours}h × ${c.rates.ot.toLocaleString()}원)`;
+      document.getElementById('bd_ot').textContent = fmt(c.otPay);
+      document.getElementById('bd_night_label').textContent = `야간수당(전월 ${c.nightHours}h × ${c.rates.night.toLocaleString()}원)`;
+      document.getElementById('bd_night').textContent = fmt(c.nightPay);
+
+      const RETRO_NOTES = {};
+      document.getElementById('retroNote').textContent = RETRO_NOTES[m.id] || '• 누락·소급 금액이 있을 때 직접 입력해 반영할 수 있어요.';
+
+      const mNum = Number(m.id.split('-')[1]);
+      const showYePay = mNum === 2 || c.yearEndPaySum > 0;
+      const btnYePay = document.getElementById('btn_yearend_pay');
+      btnYePay.style.display = showYePay ? 'flex' : 'none';
+      if (!showYePay) {
+        btnYePay.setAttribute('aria-expanded', 'false');
+        document.getElementById('panel_yearend_pay').classList.remove('open');
+      }
+      document.getElementById('bd_yearend_pay').textContent = fmt(c.yearEndPaySum);
+
+      document.getElementById('bd_taxable').textContent = fmt(c.taxable);
+      document.getElementById('bd_gross').textContent = fmt(c.gross);
+      document.getElementById('bd_taxsum').textContent = '-' + fmt(c.taxSum);
+      const incTaxInp = document.getElementById('inp_inc_tax_override');
+      if (document.activeElement !== incTaxInp) {
+        incTaxInp.value = Math.round(c.incTax).toLocaleString('ko-KR');
+      }
+      document.getElementById('bd_loctax').textContent = '-' + fmt(c.locTax);
+      document.getElementById('bd_otherded').textContent = '-' + fmt(c.fixedDedSum);
+      const showYeDed = mNum === 2 || (mNum >= 4 && mNum <= 7) || c.yearEndDedSum > 0;
+      const btnYeDed = document.getElementById('btn_yearend_ded');
+      btnYeDed.style.display = showYeDed ? 'flex' : 'none';
+      if (!showYeDed) {
+        btnYeDed.setAttribute('aria-expanded', 'false');
+        document.getElementById('panel_yearend').classList.remove('open');
+      }
+      document.getElementById('bd_yearend').textContent = '-' + fmt(c.yearEndDedSum);
+      document.getElementById('bd_dedtotal').textContent = '-' + fmt(c.taxSum + c.otherDedSum);
+      document.getElementById('bd_net').textContent = c.hasWork ? fmt(c.net) : '근무 미입력';
+    }
+
+    renderPills();
+    renderCompare();
+  }
+
+  function selectMonth(id) {
+    currentMonthId = id;
+    safeSet(sessionStorage, 'col2_sal_cur_month', id);
+    render();
+  }
+
+  document.getElementById('prevMonth').addEventListener('click', () => {
+    const idx = TABS.findIndex(t => t.id === currentMonthId);
+    if (idx > 0) {
+      selectMonth(TABS[idx - 1].id);
+    } else {
+      const targetY = minYear - 1;
+      ensurePastYear(targetY);
+      const newIdx = TABS.findIndex(t => t.id === currentMonthId);
+      if (newIdx > 0) selectMonth(TABS[newIdx - 1].id);
+    }
+  });
+  document.getElementById('nextMonth').addEventListener('click', () => {
+    const idx = TABS.findIndex(t => t.id === currentMonthId);
+    if (idx < TABS.length - 1) {
+      selectMonth(TABS[idx + 1].id);
+    } else {
+      const targetY = maxYear + 1;
+      ensureFutureYear(targetY);
+      const newIdx = TABS.findIndex(t => t.id === currentMonthId);
+      if (newIdx < TABS.length - 1) selectMonth(TABS[newIdx + 1].id);
+    }
+  });
+
+  document.querySelectorAll('.btn-step').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const m = MONTHS.find(x => x.id === currentMonthId);
+      const st = loadMonthState(m);
+      const k = btn.dataset.key;
+      const d = Number(btn.dataset.delta);
+      let nextVal = Math.max(0, st[k] + d);
+      if (k === 'saved_ot') {
+        const c = calcMonth(m);
+        nextVal = Math.min(nextVal, c.rawOtHours);
+      }
+      saveMonthKey(m.id, k, nextVal);
+      render();
+    });
+  });
+
+  document.querySelectorAll('.card-toggle').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const body = document.getElementById(btn.dataset.cardBody);
+      if (!body) return;
+      const isOpen = body.classList.toggle('open');
+      btn.setAttribute('aria-expanded', String(isOpen));
+    });
+  });
+
+  document.querySelectorAll('.line-toggle').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const panel = document.getElementById(btn.dataset.panel);
+      const isOpen = panel.classList.toggle('open');
+      btn.setAttribute('aria-expanded', String(isOpen));
+    });
+  });
+
+  document.querySelectorAll('#regularView .sub-input[data-item]').forEach(inp => {
+    inp.addEventListener('focus', e => {
+      e.target.value = e.target.value.replace(/,/g, '');
+    });
+    inp.addEventListener('input', e => {
+      const allowNeg = inp.dataset.item === 'bonus_retro';
+      const raw = e.target.value.replace(/,/g, '').replace(allowNeg ? /[^0-9-]/g : /[^0-9]/g, '');
+      if (allowNeg && raw === '-') return;
+      const v = raw === '' ? 0 : Number(raw);
+      if (!isNaN(v)) {
+        saveMonthKey(currentMonthId, inp.dataset.item, allowNeg ? v : Math.max(0, v));
+        render();
+      }
+    });
+    inp.addEventListener('blur', e => {
+      const allowNeg = inp.dataset.item === 'bonus_retro';
+      const raw = e.target.value.replace(/,/g, '').replace(allowNeg ? /[^0-9-]/g : /[^0-9]/g, '');
+      const v = (raw === '' || raw === '-') ? 0 : Number(raw);
+      e.target.value = Math.round(v).toLocaleString('ko-KR');
+    });
+  });
+
+  document.querySelectorAll('#bonusView .sub-input').forEach(inp => {
+    inp.addEventListener('focus', e => {
+      e.target.value = e.target.value.replace(/,/g, '');
+    });
+    inp.addEventListener('input', e => {
+      const raw = e.target.value.replace(/,/g, '').replace(/[^0-9]/g, '');
+      const v = raw === '' ? 0 : Number(raw);
+      if (!isNaN(v)) {
+        saveBonusKey(currentMonthId, inp.dataset.bonusField, Math.max(0, v));
+        render();
+      }
+    });
+    inp.addEventListener('blur', e => {
+      const raw = e.target.value.replace(/,/g, '').replace(/[^0-9]/g, '');
+      const v = raw === '' ? 0 : Number(raw);
+      e.target.value = Math.round(v).toLocaleString('ko-KR');
+    });
+  });
+
+  document.querySelectorAll('[data-hour-key]').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const k = inp.dataset.hourKey;
+      const raw = e.target.value.replace(/[^0-9.]/g, '');
+      const v = raw === '' ? 0 : parseFloat(raw);
+      if (!isNaN(v)) {
+        let nextVal = Math.max(0, v);
+        if (k === 'saved_ot') {
+          const m = MONTHS.find(x => x.id === currentMonthId);
+          if (m) {
+            const c = calcMonth(m);
+            nextVal = Math.min(Math.floor(nextVal), c.rawOtHours);
+          }
+        }
+        saveMonthKey(currentMonthId, k, nextVal);
+        render();
+      }
+    });
+    inp.addEventListener('blur', () => render());
+  });
+
+  document.querySelectorAll('.seg button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      taxRate = Number(btn.dataset.rate);
+      safeSet(localStorage, 'col2_sal_rate', String(taxRate));
+      render();
+    });
+  });
+
+  document.getElementById('sel_perf_grade').addEventListener('change', (e) => {
+    const tab = TABS.find(x => x.id === currentMonthId);
+    if (!tab || tab.kind !== 'bonus' || !tab.id.endsWith('-perf')) return;
+    safeSet(localStorage, `col2_sal_b_${tab.id}_pgrade`, e.target.value);
+  });
+
+  document.getElementById('inp_inc_tax_override').addEventListener('input', (e) => {
+    const raw = e.target.value.replace(/[^0-9]/g, '');
+    safeSet(localStorage, `col2_sal_m_${currentMonthId}_inc_tax_override`, raw === '' ? '' : String(parseInt(raw, 10)));
+    render();
+  });
+
+  document.getElementById('inp_bonus_inctax').addEventListener('input', (e) => {
+    const tab = TABS.find(x => x.id === currentMonthId);
+    if (!tab || tab.kind !== 'bonus' || !tab.sourceMonthId) return;
+    const raw = e.target.value.replace(/[^0-9]/g, '');
+    safeSet(localStorage, `col2_sal_b_${tab.id}_inctax`, raw === '' ? '' : String(parseInt(raw, 10)));
+    render();
+  });
+
+  document.getElementById('btnReset').addEventListener('click', () => {
+    const tab = TABS.find(x => x.id === currentMonthId);
+    if (tab && tab.kind === 'bonus') {
+      safeRemove(localStorage, `col2_sal_b_${tab.id}_gross`);
+      safeRemove(localStorage, `col2_sal_b_${tab.id}_ded`);
+      safeRemove(localStorage, `col2_sal_b_${tab.id}_inctax`);
+    } else if (tab) {
+      Object.keys(getMonthDefaults(tab)).forEach(k => {
+        safeRemove(localStorage, `col2_sal_m_${tab.id}_${k}`);
+      });
+      safeRemove(localStorage, `col2_sal_m_${tab.id}_inc_tax_override`);
+    }
+    render();
+  });
+
+  render();
+
+  function populateHobongOptions(grade, selectedHobong) {
+    const sel = document.getElementById('setHobong');
+    const arr = PAY_TABLE_2026[grade] || PAY_TABLE_2026[7];
+    sel.innerHTML = '';
+    for (let i = 1; i <= arr.length; i++) {
+      const opt = document.createElement('option');
+      opt.value = String(i);
+      opt.textContent = `${i}호봉 (${arr[i - 1].toLocaleString()}원)`;
+      if (i === selectedHobong) opt.selected = true;
+      sel.appendChild(opt);
+    }
+  }
+  function updateSetupPreview() {
+    const g = Number(document.getElementById('setGrade').value);
+    const h = Number(document.getElementById('setHobong').value) || 1;
+    const pm = Number(document.getElementById('setPromoMonth').value);
+    const base = getProfileBasePay(g, h);
+    const gr = GRADE_RATES_2026[g];
+    document.getElementById('setupPreview').innerHTML = `
+      <div class="pv-row"><span class="pv-k">기본급</span><span class="pv-v mono">${fmt(base)}</span></div>
+      <div class="pv-row"><span class="pv-k">초과근무 단가</span><span class="pv-v mono">시간외 ${gr.ot.toLocaleString()}원 · 야간 ${gr.night.toLocaleString()}원</span></div>
+      <div class="pv-row"><span class="pv-k">승급월</span><span class="pv-v mono">매년 ${pm}월 호봉 승급</span></div>
+    `;
+  }
+  function openSetupModal() {
+    document.getElementById('setGrade').value = String(profile.grade);
+    populateHobongOptions(profile.grade, profile.hobong);
+    document.getElementById('setPromoMonth').value = String(profile.promoMonth);
+    document.getElementById('setHireDate').value = profile.hireDate;
+    updateSetupPreview();
+    document.getElementById('setupModal').classList.add('open');
+  }
+  document.getElementById('openSetupBtn').addEventListener('click', openSetupModal);
+  document.getElementById('closeSetupBtn').addEventListener('click', () => document.getElementById('setupModal').classList.remove('open'));
+  document.getElementById('setGrade').addEventListener('change', () => {
+    const g = Number(document.getElementById('setGrade').value);
+    const curH = Number(document.getElementById('setHobong').value) || 1;
+    populateHobongOptions(g, Math.min((PAY_TABLE_2026[g] || []).length, curH));
+    updateSetupPreview();
+  });
+  ['setHobong', 'setPromoMonth', 'setHireDate'].forEach(id => document.getElementById(id).addEventListener('change', updateSetupPreview));
+  document.getElementById('saveSetupBtn').addEventListener('click', () => {
+    profile.grade = Number(document.getElementById('setGrade').value);
+    profile.hobong = Number(document.getElementById('setHobong').value);
+    profile.promoMonth = Number(document.getElementById('setPromoMonth').value);
+    profile.hireDate = document.getElementById('setHireDate').value || '2024-01-01';
+    _ss(localStorage, 'col2_sal_grade', String(profile.grade));
+    _ss(localStorage, 'col2_sal_hobong', String(profile.hobong));
+    _ss(localStorage, 'col2_sal_promo_month', String(profile.promoMonth));
+    _ss(localStorage, 'col2_sal_hire_date', profile.hireDate);
+    _ss(localStorage, 'col2_sal_setup_done', '1');
+    document.getElementById('setupModal').classList.remove('open');
+    render();
+  });
+  if (_sg(localStorage, 'col2_sal_setup_done') !== '1') {
+    openSetupModal();
+  }
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
