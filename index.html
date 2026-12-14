@@ -1059,8 +1059,21 @@
     }
     const rawG = safeGet(localStorage, `col2_sal_b_${b.id}_gross`);
     const rawD = safeGet(localStorage, `col2_sal_b_${b.id}_ded`);
+    let calcDefault = b.defaultGross;
+    if (b.id.endsWith('-hol') || b.id.endsWith('-reg')) {
+      const yyyy = Number(b.after.slice(0, 4));
+      const mm = Number(b.after.slice(5, 7));
+      const gh = getProfileGradeHobong(yyyy, mm);
+      const bp = getProfileBasePay(gh.grade, gh.hobong);
+      if (b.id.endsWith('-hol')) {
+        calcDefault = Math.floor((bp * 0.6) / 10) * 10;
+      } else {
+        const rr = getRegularBonusRate({ id: b.after });
+        calcDefault = Math.floor((bp * rr) / 10) * 10;
+      }
+    }
     return {
-      gross: rawG !== null ? Number(rawG) : b.defaultGross,
+      gross: rawG !== null ? Number(rawG) : calcDefault,
       ded: rawD !== null ? Number(rawD) : 0
     };
   }
